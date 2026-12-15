@@ -113,10 +113,19 @@ end
 az ad sp show --id $CLIENT_ID --output none 2>/dev/null
 or az ad sp create --id $CLIENT_ID --output none
 or die "service principal"
+# GitHub's token subject; newer repos use immutable IDs (repo:owner@123/name@456), so ask GitHub
+set -l SUBJECT (gh api repos/$REPO/actions/oidc/customization/sub --jq .sub_claim_prefix):ref:refs/heads/main
+set -l FED_CRED "{\"name\":\"github-main\",\"issuer\":\"https://token.actions.githubusercontent.com\",\"subject\":\"$SUBJECT\",\"audiences\":[\"api://AzureADTokenExchange\"]}"
 if test (az ad app federated-credential list --id $CLIENT_ID --query "length([?name=='github-main'])" -o tsv) = 0
     az ad app federated-credential create \
         --id $CLIENT_ID \
-        --parameters "{\"name\":\"github-main\",\"issuer\":\"https://token.actions.githubusercontent.com\",\"subject\":\"repo:$REPO:ref:refs/heads/main\",\"audiences\":[\"api://AzureADTokenExchange\"]}" \
+        --parameters $FED_CRED \
+        --output none; or die "federated credential"
+else
+    az ad app federated-credential update \
+        --id $CLIENT_ID \
+        --federated-credential-id github-main \
+        --parameters $FED_CRED \
         --output none; or die "federated credential"
 end
 az role assignment create \

@@ -72,6 +72,13 @@ else
         --yes \
         --output none; or die "postgres server"
 end
+# Rails' schema.rb runs `enable_extension "plpgsql"`; Azure rejects that unless allow-listed
+az postgres flexible-server parameter set \
+    --server-name $PG \
+    --resource-group $RG \
+    --name azure.extensions \
+    --value plpgsql \
+    --output none; or die "allow-list plpgsql"
 
 echo "== 3. Container App $APP"
 if az containerapp show --name $APP --resource-group $RG --output none 2>/dev/null
